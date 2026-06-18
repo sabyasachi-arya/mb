@@ -1,0 +1,153 @@
+{
+  "name": "mBoost Template Extractor",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "extract-template",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "template-extractor"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate input\nconst body = $input.first().json.body;\n\nif (!body || !body.urls || !Array.isArray(body.urls)) {\n  throw new Error('Missing \"urls\" array in request body');\n}\n\nif (body.urls.length < 2) {\n  throw new Error('Need at least 2 URLs for comparison');\n}\n\nif (body.urls.length > 5) {\n  throw new Error('Maximum 5 URLs allowed');\n}\n\n// Validate URLs\nfor (const url of body.urls) {\n  try {\n    new URL(url);\n  } catch (e) {\n    throw new Error(`Invalid URL: ${url}`);\n  }\n}\n\nreturn [{\n  json: {\n    urls: body.urls,\n    urlsJson: JSON.stringify(body.urls)\n  }\n}];"
+      },
+      "id": "validate-input",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "command": "=cd /opt/mboost/template-extractor && node extract-template.js '{{ $json.urlsJson }}'",
+        "timeout": 120
+      },
+      "id": "extract-template",
+      "name": "Extract Template",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = $input.first().json;\n\n// Check for errors\nif (output.stderr && !output.stdout) {\n  throw new Error(output.stderr);\n}\n\nlet result;\ntry {\n  result = JSON.parse(output.stdout);\n} catch (e) {\n  throw new Error('Failed to parse output: ' + output.stdout?.substring(0, 500));\n}\n\nif (!result.success) {\n  throw new Error(result.error || 'Template extraction failed');\n}\n\nreturn [{ json: result }];"
+      },
+      "id": "parse-output",
+      "name": "Parse Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-success",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"success\": false, \"error\": \"{{ $json.message || 'Unknown error' }}\"}",
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-error",
+      "name": "Respond Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 500]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Extract Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Template": {
+      "main": [
+        [
+          {
+            "node": "Parse Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Output": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "mBoost",
+      "createdAt": "2026-03-05T00:00:00.000Z",
+      "updatedAt": "2026-03-05T00:00:00.000Z"
+    }
+  ],
+  "pinData": {},
+  "versionId": "1"
+}

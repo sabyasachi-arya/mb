@@ -1,0 +1,17 @@
+{
+  "name": "mboost-template-extractor",
+  "version": "1.0.0",
+  "description": "Extract templates from rendered pages via differential analysis",
+  "scripts": {
+    "render": "node render-pages.js",
+    "diff": "node diff-pages.js",
+    "generate": "node generate-template.js",
+    "extract": "node extract-template.js"
+  },
+  "dependencies": {
+    "jsdom": "^29.1.0",
+    "pixelmatch": "^7.2.0",
+    "pngjs": "^7.0.0",
+    "puppeteer": "^24.42.0"
+  }
+}
